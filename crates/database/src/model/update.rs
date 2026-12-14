@@ -471,6 +471,27 @@ pub async fn save<M: Model>(
     dispatch_updated(event).await
 }
 
+/// Update a model's `updated_at` column to now, and write only that column.
+///
+/// Runs the `updating` hook and dispatches `Updated` like `save` does. Fails when the
+/// model has no `updated_at` column.
+pub async fn __touch<M: Model>(
+    model: &mut M,
+    location: &'static Location<'static>,
+) -> Result<()> {
+    let Some(stamp) = M::META.updated_at else {
+        return Err(crate::error::fail(format!(
+            "`{}` has no `updated_at` column",
+            M::META.name
+        )));
+    };
+    let before = model.clone();
+    let precision = query_of(model).on.connection()?.configuration().time_precision;
+    let now = crate::db::truncate_timestamp(crate::now().timestamp(), precision);
+    (stamp.set)(model, now);
+    save(model, key_of(model), before, Vec::new(), location).await
+}
+
 async fn write_changes<M: Model>(
     model: &mut M,
     key: M::Key,

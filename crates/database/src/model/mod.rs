@@ -89,7 +89,7 @@ pub use self::relation::{
 #[doc(hidden)]
 pub use self::update::save;
 #[doc(hidden)]
-pub use self::update::{__update_values, MassUpdateBuilder, UpdateBuilder, Updates};
+pub use self::update::{__touch, __update_values, MassUpdateBuilder, UpdateBuilder, Updates};
 #[doc(hidden)]
 pub use self::write::{
     __delete, __destroy, __first_or_create, __fresh, __insert, __refresh, __update_or_create, __upsert, Assignments,

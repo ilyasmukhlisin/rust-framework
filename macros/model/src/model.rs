@@ -810,6 +810,15 @@ pub(crate) fn expand(options: Options, mut item: ItemStruct) -> syn::Result<Toke
                 self.update().decrement(column, amount)
             }
 
+            /// Update the model's `updated_at` column to now, and write only that column.
+            ///
+            /// Runs the `updating` hook and dispatches `Updated` like `update` does. Fails when
+            /// the model has no `updated_at` column.
+            #[track_caller]
+            #vis fn touch(&mut self) -> #future<Output = #result<()>> + #send + '_ {
+                ::laravel::model::__touch(self, ::core::panic::Location::caller())
+            }
+
             /// Delete the model's row.
             #[track_caller]
             #vis fn delete(self) -> #future<Output = #result<()>> + #send {

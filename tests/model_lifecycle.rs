@@ -959,3 +959,35 @@ async fn creating_reads_the_columns_that_a_find_or_create_condition_sets() -> la
         })
         .await
 }
+
+#[tokio::test]
+async fn touch_updates_only_updated_at() -> laravel::Result<()> {
+    let app = app();
+    app.travel_to(at("2026-11-03T09:00:00Z"));
+
+    app.scope(async || {
+        create_tables().await?;
+        let mut user = create!(User { ..new_user("Taylor") }).await?;
+        let created_at = user.created_at;
+        let updated_at = user.updated_at;
+
+        app.travel_to(at("2026-11-03T10:00:00Z"));
+        user.touch().await?;
+
+        assert_eq!(user.created_at, created_at);
+        assert_eq!(user.updated_at, at("2026-11-03T10:00:00Z"));
+        let stored = User::find_or_fail(user.id).await?;
+        assert_eq!(stored.created_at, created_at);
+        assert_eq!(stored.updated_at, at("2026-11-03T10:00:00Z"));
+        assert_eq!(stored.name, "Taylor");
+
+        // unchanged timestamp does not write
+        let before = user.updated_at;
+        user.touch().await?;
+        assert_eq!(user.updated_at, before);
+
+        let _ = updated_at;
+        Ok(())
+    })
+    .await
+}
