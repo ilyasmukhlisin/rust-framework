@@ -417,12 +417,12 @@ pub struct AfterCommitError {
 ///
 /// Returns `callback`'s error when the callback runs right away, and returns an error when the
 /// current transaction has already rolled back.
-pub async fn after_commit<F, Fut>(callback: F) -> Result<()>
+pub fn after_commit<F, Fut>(callback: F) -> BoxFuture<'static, Result<()>>
 where
     F: FnOnce() -> Fut + Send + 'static,
     Fut: Future<Output = Result<()>> + Send + 'static,
 {
-    register(current(), callback).await
+    Box::pin(register(current(), callback))
 }
 
 pub async fn register<F, Fut>(frame: Option<Arc<Frame>>, callback: F) -> Result<()>

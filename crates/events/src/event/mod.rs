@@ -448,8 +448,8 @@ impl fmt::Debug for Dispatcher {
 /// }
 /// ```
 #[track_caller]
-pub fn dispatch<E: Send + Sync + 'static>(event: E) -> impl Future<Output = Result<()>> + Send {
-    dispatch_with(event, crate::broadcast::Options::default())
+pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, Result<()>> {
+    Box::pin(dispatch_with(event, crate::broadcast::Options::default()))
 }
 
 /// Dispatch an event from a crate below the dispatcher.
