@@ -460,13 +460,13 @@ pub fn dispatch_erased_event(
     failure: Failure,
     caller: &'static Location<'static>,
 ) -> BoxFuture<'static, Result<()>> {
-    Box::pin(dispatch_erased(
+    dispatch_erased(
         Kind { id, name },
         event,
         crate::broadcast::Options::default(),
         failure,
         caller,
-    ))
+    )
 }
 
 #[track_caller]
@@ -484,13 +484,14 @@ fn dispatch_with<E: Send + Sync + 'static>(
 }
 
 // Resolves on first poll so `event::dispatch(...)` created outside a scope works when awaited in one...
-async fn dispatch_erased(
+fn dispatch_erased(
     kind: Kind,
     event: Payload,
     options: crate::broadcast::Options,
     failure: Failure,
     caller: &'static Location<'static>,
-) -> Result<()> {
+) -> BoxFuture<'static, Result<()>> {
+    Box::pin(async move {
     let context = Context::expect_for("laravel::event::dispatch()", caller);
     let dispatcher = Dispatcher::of(context.services());
 
@@ -502,6 +503,7 @@ async fn dispatch_erased(
     }
 
     dispatcher.run(kind, event, options).await
+    })
 }
 
 #[cfg(feature = "database")]

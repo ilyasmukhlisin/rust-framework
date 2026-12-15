@@ -2,6 +2,8 @@
 
 use std::fmt;
 use std::sync::Arc;
+
+use futures_util::future::BoxFuture;
 use std::sync::atomic::Ordering;
 
 use crate::config::database::ConnectionConfig;
@@ -197,25 +199,32 @@ impl Connection {
     /// [`before_starting_transaction`](super::DatabaseManager::before_starting_transaction) guard
     /// rejects it.
     pub async fn begin(&self) -> Result<Transaction<'static>> {
-        if let Some(joined) = self.joined(None)? {
-            self.entry.before_transaction(joined.pinned.depth)?;
-            let frame = Arc::clone(&joined.frame);
-            return Transaction::new(self.clone(), joined.pinned, Some(frame)).await;
-        }
-        self.entry.before_transaction(0)?;
-        for attempt in 0..2 {
-            let result = Transaction::new(
-                self.clone(),
-                super::transaction::share(self.lease().await?, self.driver()),
-                None,
-            )
-            .await;
-            match result {
-                Err(error) if attempt == 0 && super::is_lost_connection(&error) => self.disconnect(),
-                result => return result,
+        self.begin_inner().await
+    }
+
+    fn begin_inner(&self) -> BoxFuture<'static, Result<Transaction<'static>>> {
+        let this = self.clone();
+        Box::pin(async move {
+            if let Some(joined) = this.joined(None)? {
+                this.entry.before_transaction(joined.pinned.depth)?;
+                let frame = Arc::clone(&joined.frame);
+                return Transaction::new(this.clone(), joined.pinned, Some(frame)).await;
             }
-        }
-        unreachable!("the second begin attempt always returns")
+            this.entry.before_transaction(0)?;
+            for attempt in 0..2 {
+                let result = Transaction::new(
+                    this.clone(),
+                    super::transaction::share(this.lease().await?, this.driver()),
+                    None,
+                )
+                .await;
+                match result {
+                    Err(error) if attempt == 0 && super::is_lost_connection(&error) => this.disconnect(),
+                    result => return result,
+                }
+            }
+            unreachable!("the second begin attempt always returns")
+        })
     }
 
     /// Run `callback` in a transaction on this connection's writer, returning the callback's value.
